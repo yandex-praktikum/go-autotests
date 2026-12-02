@@ -4,10 +4,33 @@
 
 ## Локальный запуск
 
+### Скачивание из SourceCraft
+
+Бинарные файлы доступны публично в [репозитории SourceCraft](https://sourcecraft.dev/practicum/go-autotests). Аккаунт и токен не нужны. Используйте загрузчик и каталог из одного commit ветки `main`: загрузчик проверяет размер и SHA-256 файла. Селектор `latest` берётся из каталога, а не со страницы последнего релиза SourceCraft.
+
+Пример для сервиса сокращения URL на Mac с процессором Apple Silicon. Выполните команды из корня вашего проекта:
+
+```shell
+set -e
+mkdir -p .tools
+commit=$(git -c credential.helper= ls-remote --exit-code https://git.sourcecraft.dev/practicum/go-autotests.git refs/heads/main | cut -f1)
+test "${#commit}" -eq 40
+base="https://raw.sourcecraft.tech/raw/practicum/go-autotests/$commit/.sourcecraft"
+curl --fail --silent --show-error --location "$base/download-release.sh" -o .tools/download-release.sh
+curl --fail --silent --show-error --location "$base/releases.tsv" -o .tools/releases.tsv
+asset=shortenertest-darwin-arm64
+binary=shortenertest
+bash .tools/download-release.sh .tools/releases.tsv latest "$asset" .tools
+mv ".tools/$asset" ".tools/$binary"
+export PATH="$PWD/.tools:$PATH"
+```
+
+Для сервиса метрик задайте `asset=metricstest-darwin-arm64` и `binary=metricstest`. Для Mac с процессором Intel используйте суффикс `-darwin-amd64`, для Linux amd64 – имя без суффикса (`shortenertest` или `metricstest`); если `asset` и `binary` совпадают, пропустите `mv`. На Windows выполните загрузку в Git Bash, задав, например, `asset=shortenertest-windows-amd64.exe` и `binary=shortenertest.exe`, затем следуйте инструкции запуска ниже. Все доступные имена перечислены в скачанном `.tools/releases.tsv`.
+
 ### Трек «Сервис сокращения URL»
 
 1. Скомпилируйте ваш сервер в папке `cmd/shortener` командой `go build -o shortener *.go`.
-2. Скачайте [бинарный файл с автотестами](https://github.com/Yandex-Practicum/go-autotests/releases/latest) для вашей ОС — например, `shortenertest-darwin-arm64` для MacOS на процессоре Apple Silicon.
+2. Скачайте [бинарный файл с автотестами](#скачивание-из-sourcecraft) для вашей ОС – например, `shortenertest-darwin-arm64` для MacOS на процессоре Apple Silicon.
 3. Разместите бинарный файл так, чтобы он был доступен для запуска из командной строки, — пропишите путь в переменную `$PATH`.
 4. Ознакомьтесь с параметрами запуска автотестов в файле `.github/workflows/shortenertest.yml` вашего репозитория. Автотесты для разных инкрементов требуют различных аргументов для запуска.
 
@@ -20,7 +43,7 @@ shortenertest -test.v -test.run=^TestIteration1$ -binary-path=cmd/shortener/shor
 ### Трек «Сервис сбора метрик и алертинга»
 
 1. Скомпилируйте ваши сервер и агент в папках `cmd/server` и `cmd/agent` командами `go build -o server *.go` и `go build -o agent *.go` соответственно.
-2. Скачайте [бинарный файл с автотестами](https://github.com/Yandex-Practicum/go-autotests/releases/latest) для вашей ОС — например, `metricstest-darwin-arm64` для MacOS на процессоре Apple Silicon.
+2. Скачайте [бинарный файл с автотестами](#скачивание-из-sourcecraft) для вашей ОС – например, `metricstest-darwin-arm64` для MacOS на процессоре Apple Silicon.
 3. Разместите бинарный файл так, чтобы он был доступен для запуска из командной строки, — пропишите путь в переменную `$PATH`.
 4. Ознакомьтесь с параметрами запуска автотестов в файле `.github/workflows/metricstest.yml` вашего репозитория. Автотесты для разных инкрементов требуют различных аргументов для запуска.
 
@@ -108,13 +131,14 @@ jobs:
         uses: actions/checkout@v2
       - name: Download statictest binary
         # или здесь
-        uses: robinraju/release-downloader@v1
-        with:
-        # для заготовленных шагов иногда требуется указать параметры, как здесь
-          repository: Yandex-Practicum/go-autotests
-          latest: true
-          fileName: statictest
-          out-file-path: .tools
+        run: |
+          mkdir -p .tools
+          commit=$(git -c credential.helper= ls-remote --exit-code https://git.sourcecraft.dev/practicum/go-autotests.git refs/heads/main | cut -f1)
+          test "${#commit}" -eq 40
+          base="https://raw.sourcecraft.tech/raw/practicum/go-autotests/$commit/.sourcecraft"
+          curl --fail --silent --show-error --location "$base/download-release.sh" -o .tools/download-release.sh
+          curl --fail --silent --show-error --location "$base/releases.tsv" -o .tools/releases.tsv
+          bash .tools/download-release.sh .tools/releases.tsv latest statictest .tools
       - name: Setup autotest binary
         # тут описываете произвольный набор команд
         run: |
